@@ -1,0 +1,444 @@
+import { useState, useEffect, useCallback } from "react";
+
+const LEADS = [
+  { id: 1, name: "Primăria Sibiu", email: "pms@sibiu.ro", phone: "0269 208 800", type: "primarie", status: "inregistrat", reg: "44575/08.06.2026", city: "Sibiu" },
+  { id: 2, name: "Primăria Cluj-Napoca", email: "registratura@primariaclujnapoca.ro", phone: "0264 596 030", type: "primarie", status: "inregistrat", reg: "587838/08.06.2026", city: "Cluj" },
+  { id: 3, name: "Primăria Alba Iulia", email: "informatica@apulum.ro", phone: "0258 819 462", type: "primarie", status: "demo_cerut", reg: "", city: "Alba Iulia" },
+  { id: 4, name: "Primăria Deva", email: "informatica@primariadeva.ro", phone: "0254 213 435", type: "primarie", status: "contactat", reg: "", city: "Deva" },
+  { id: 5, name: "Primăria Hunedoara", email: "info@primariahunedoara.ro", phone: "0728 284 438", type: "primarie", status: "contactat", reg: "", city: "Hunedoara" },
+  { id: 6, name: "Primăria Lupeni", email: "primaria@e-lupeni.ro", phone: "0254 560 680", type: "primarie", status: "contactat", reg: "", city: "Lupeni" },
+  { id: 7, name: "Primăria Vulcan", email: "primvulcan@e-vulcan.ro", phone: "0254 570 340", type: "primarie", status: "contactat", reg: "", city: "Vulcan" },
+  { id: 8, name: "Primăria Brașov", email: "infopublic@brasovcity.ro", phone: "0268 416 550", type: "primarie", status: "contactat", reg: "", city: "Brașov" },
+  { id: 9, name: "Primăria Sinaia", email: "primaria@primaria-sinaia.ro", phone: "0244 311 788", type: "primarie", status: "contactat", reg: "", city: "Sinaia" },
+  { id: 10, name: "Primăria Petroșani", email: "primarie@primariapetrosani.ro", phone: "0254 541 220", type: "primarie", status: "refuzat", reg: "", city: "Petroșani" },
+  { id: 11, name: "Primăria Oradea", email: "primarie@oradea.ro", phone: "0259 437 000", type: "primarie", status: "nou", reg: "", city: "Oradea" },
+  { id: 12, name: "Primăria Timișoara", email: "primariatm@primariatm.ro", phone: "0256 408 300", type: "primarie", status: "nou", reg: "", city: "Timișoara" },
+  { id: 13, name: "Primăria Iași", email: "primarie@primaria-iasi.ro", phone: "0232 267 582", type: "primarie", status: "nou", reg: "", city: "Iași" },
+  { id: 14, name: "Primăria Ploiești", email: "primaria@primariapitesti.ro", phone: "0244 516 699", type: "primarie", status: "nou", reg: "", city: "Ploiești" },
+  { id: 15, name: "Primăria Constanța", email: "primaria@primaria-constanta.ro", phone: "0241 485 300", type: "primarie", status: "nou", reg: "", city: "Constanța" },
+  { id: 16, name: "Eldrive Romania", email: "office@eldrive.ro", phone: "0373 760 296", type: "firma", status: "contactat", reg: "", city: "București" },
+  { id: 17, name: "Renovatio EV", email: "office@e-charge.ro", phone: "", type: "firma", status: "contactat", reg: "", city: "România" },
+  { id: 18, name: "Graphtec Smart City", email: "contact@graphtec.ro", phone: "0733 387 226", type: "firma", status: "contactat", reg: "", city: "România" },
+  { id: 19, name: "PPC Blue Romania", email: "sales.blue.ro@ppcgroup.com", phone: "", type: "firma", status: "contactat", reg: "", city: "București" },
+  { id: 20, name: "Smart City Cluster", email: "info@romaniansmartcitycluster.ro", phone: "", type: "firma", status: "contactat", reg: "", city: "România" },
+];
+
+const STATUS_CONFIG = {
+  nou: { label: "Nou", color: "#7d8fa0", bg: "rgba(125,143,160,0.15)" },
+  contactat: { label: "Contactat", color: "#1A8FFF", bg: "rgba(26,143,255,0.15)" },
+  inregistrat: { label: "Înregistrat ✓", color: "#F0A500", bg: "rgba(240,165,0,0.15)" },
+  demo_cerut: { label: "Demo cerut 🔥", color: "#00E676", bg: "rgba(0,230,118,0.15)" },
+  negociere: { label: "Negociere 💰", color: "#ff9f43", bg: "rgba(255,159,67,0.15)" },
+  vandut: { label: "Vândut 🎉", color: "#00E676", bg: "rgba(0,230,118,0.2)" },
+  refuzat: { label: "Refuzat", color: "#ff4757", bg: "rgba(255,71,87,0.15)" },
+};
+
+const TABS = ["🧠 AI Brain", "📊 Pipeline", "📧 Email AI", "📞 Script AI", "📢 Anunțuri AI"];
+
+export default function AISalesBrain() {
+  const [tab, setTab] = useState(0);
+  const [leads, setLeads] = useState(() => {
+    try {
+      const s = localStorage.getItem("leads_v2");
+      return s ? JSON.parse(s) : LEADS;
+    } catch { return LEADS; }
+  });
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [output, setOutput] = useState("");
+  const [briefInput, setBriefInput] = useState("");
+  const [platform, setPlatform] = useState("LinkedIn");
+  const [objection, setObjection] = useState("Nu avem buget");
+  const [emailType, setEmailType] = useState("primul");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    try { localStorage.setItem("leads_v2", JSON.stringify(leads)); } catch {}
+  }, [leads]);
+
+  const updateStatus = (id, status) => {
+    setLeads(l => l.map(x => x.id === id ? { ...x, status } : x));
+  };
+
+  const callClaude = useCallback(async (prompt) => {
+    setLoading(true);
+    setOutput("");
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          system: `Ești un expert în vânzări B2B pentru piața românească. 
+Vinzi VoiceCity AI - un asistent vocal inteligent pentru spații publice (primării, hoteluri, muzee, stații EV).
+Produs: aplicație Android + backend Python, AI conversațional, voce premium ElevenLabs, 24/7.
+Beneficii cheie: reduce solicitările la ghișeu cu 40%, disponibil 24/7, finanțabil din PNRR.
+Portofoliu: leucode.netlify.app | Contact: Leu Marian, 0729 755 978, marianleu17@gmail.com
+Preț: 1.499-2.999 EUR sau $199 Gumroad.
+Scrie DIRECT, fără introduceri sau explicații. Doar outputul cerut.`,
+          messages: [{ role: "user", content: prompt }]
+        })
+      });
+      const data = await res.json();
+      const text = data.content?.map(b => b.text || "").join("") || "Eroare API.";
+      setOutput(text);
+    } catch (e) {
+      setOutput("Eroare conexiune. Încearcă din nou.");
+    }
+    setLoading(false);
+  }, []);
+
+  const copy = (text) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  const hot = leads.filter(l => ["demo_cerut", "inregistrat", "negociere"].includes(l.status));
+  const total = leads.length;
+  const vandute = leads.filter(l => l.status === "vandut").length;
+  const noi = leads.filter(l => l.status === "nou").length;
+
+  return (
+    <div style={{ fontFamily: "'Sora', 'Segoe UI', sans-serif", background: "#050a0f", minHeight: "100vh", color: "#eaf2f8", padding: "0 0 60px" }}>
+
+      {/* Header */}
+      <div style={{ background: "linear-gradient(135deg, rgba(26,143,255,0.12), rgba(0,230,118,0.06))", borderBottom: "1px solid rgba(26,143,255,0.2)", padding: "20px 16px 16px" }}>
+        <div style={{ fontSize: 11, color: "#1A8FFF", letterSpacing: 2, textTransform: "uppercase", marginBottom: 6 }}>VoiceCity AI</div>
+        <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: -0.5, marginBottom: 4 }}>🧠 AI Sales Brain</div>
+        <div style={{ fontSize: 12, color: "#7d8fa0" }}>Tu suni + răspunzi. Restul e AI.</div>
+      </div>
+
+      {/* Stats */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 8, padding: "14px 16px 0" }}>
+        {[
+          { n: total, l: "Total" },
+          { n: hot.length, l: "🔥 Calde", c: "#F0A500" },
+          { n: noi, l: "Noi", c: "#1A8FFF" },
+          { n: vandute, l: "Vândut", c: "#00E676" },
+        ].map((s, i) => (
+          <div key={i} style={{ background: "#0e1822", border: "1px solid rgba(122,160,200,0.15)", borderRadius: 12, padding: "10px 8px", textAlign: "center" }}>
+            <div style={{ fontSize: 20, fontWeight: 800, color: s.c || "#eaf2f8" }}>{s.n}</div>
+            <div style={{ fontSize: 10, color: "#7d8fa0" }}>{s.l}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <div style={{ display: "flex", gap: 6, padding: "14px 16px 0", overflowX: "auto" }}>
+        {TABS.map((t, i) => (
+          <button key={i} onClick={() => setTab(i)} style={{
+            background: tab === i ? "linear-gradient(135deg,#1A8FFF,#0a6fd8)" : "#0e1822",
+            border: `1px solid ${tab === i ? "transparent" : "rgba(122,160,200,0.15)"}`,
+            color: tab === i ? "#fff" : "#7d8fa0",
+            padding: "8px 12px", borderRadius: 10, fontSize: 12, cursor: "pointer",
+            whiteSpace: "nowrap", fontFamily: "inherit", fontWeight: 600
+          }}>{t}</button>
+        ))}
+      </div>
+
+      <div style={{ padding: "16px" }}>
+
+        {/* TAB 0 — AI Brain Dashboard */}
+        {tab === 0 && (
+          <div>
+            <div style={{ background: "rgba(0,230,118,0.08)", border: "1px solid rgba(0,230,118,0.2)", borderRadius: 12, padding: 14, marginBottom: 16 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#00E676", marginBottom: 8 }}>🔥 LEADURI CALDE — Acționează AZI</div>
+              {hot.length === 0 ? (
+                <div style={{ fontSize: 12, color: "#7d8fa0" }}>Niciun lead cald momentan. Sună primăriile!</div>
+              ) : hot.map(l => (
+                <div key={l.id} style={{ background: "#0a131c", borderRadius: 10, padding: "10px 12px", marginBottom: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 700 }}>{l.name}</div>
+                      <div style={{ fontSize: 11, color: "#7d8fa0" }}>{l.reg ? `Nr. ${l.reg}` : l.email}</div>
+                    </div>
+                    <div style={{ background: STATUS_CONFIG[l.status].bg, color: STATUS_CONFIG[l.status].color, padding: "3px 8px", borderRadius: 20, fontSize: 10, fontWeight: 600 }}>
+                      {STATUS_CONFIG[l.status].label}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                    <a href={`tel:${l.phone}`} style={{ flex: 1, background: "linear-gradient(135deg,#1A8FFF,#0a6fd8)", color: "#fff", padding: "7px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, textAlign: "center", textDecoration: "none" }}>📞 Sună</a>
+                    <button onClick={() => { setSelected(l); setTab(1); }} style={{ flex: 1, background: "#0e1822", border: "1px solid rgba(122,160,200,0.2)", color: "#eaf2f8", padding: "7px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>📊 Status</button>
+                    <button onClick={() => { setSelected(l); setTab(2); }} style={{ flex: 1, background: "#0e1822", border: "1px solid rgba(122,160,200,0.2)", color: "#eaf2f8", padding: "7px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>✉️ Email AI</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ background: "#0e1822", border: "1px solid rgba(122,160,200,0.15)", borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>⚡ ACȚIUNI RAPIDE</div>
+              {[
+                { label: "Generează email pentru Sibiu", action: () => { setSelected(leads.find(l=>l.id===1)); setTab(2); setEmailType("followup"); }},
+                { label: "Script apel Cluj (nr. 587838)", action: () => { setSelected(leads.find(l=>l.id===2)); setTab(3); }},
+                { label: "Anunț LinkedIn nou", action: () => { setTab(4); setPlatform("LinkedIn"); }},
+                { label: "Răspuns la obiecție buget", action: () => { setTab(3); setObjection("Nu avem buget"); }},
+              ].map((a, i) => (
+                <button key={i} onClick={a.action} style={{ width: "100%", background: "#050a0f", border: "1px solid rgba(122,160,200,0.15)", color: "#eaf2f8", padding: "10px 14px", borderRadius: 10, fontSize: 13, textAlign: "left", cursor: "pointer", marginBottom: 8, fontFamily: "inherit" }}>
+                  → {a.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 1 — Pipeline */}
+        {tab === 1 && (
+          <div>
+            <div style={{ fontSize: 13, color: "#7d8fa0", marginBottom: 12 }}>Tap pe lead → schimbă statusul</div>
+            {Object.keys(STATUS_CONFIG).map(s => {
+              const group = leads.filter(l => l.status === s);
+              if (!group.length) return null;
+              return (
+                <div key={s} style={{ marginBottom: 16 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                    <div style={{ height: 1, flex: 1, background: "rgba(122,160,200,0.1)" }} />
+                    <span style={{ fontSize: 11, color: STATUS_CONFIG[s].color, fontWeight: 700, letterSpacing: 1 }}>{STATUS_CONFIG[s].label.toUpperCase()} ({group.length})</span>
+                    <div style={{ height: 1, flex: 1, background: "rgba(122,160,200,0.1)" }} />
+                  </div>
+                  {group.map(l => (
+                    <div key={l.id} style={{ background: "#0e1822", border: `1px solid ${selected?.id === l.id ? "#1A8FFF" : "rgba(122,160,200,0.12)"}`, borderRadius: 12, padding: "12px 14px", marginBottom: 8 }}
+                      onClick={() => setSelected(selected?.id === l.id ? null : l)}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                        <div>
+                          <div style={{ fontSize: 14, fontWeight: 700 }}>{l.name}</div>
+                          <div style={{ fontSize: 11, color: "#7d8fa0", marginTop: 2 }}>{l.phone} · {l.email}</div>
+                          {l.reg && <div style={{ fontSize: 10, color: "#F0A500", marginTop: 2 }}>Nr. {l.reg}</div>}
+                        </div>
+                        <div style={{ background: STATUS_CONFIG[l.status].bg, color: STATUS_CONFIG[l.status].color, padding: "3px 8px", borderRadius: 20, fontSize: 10, fontWeight: 600, flexShrink: 0 }}>
+                          {STATUS_CONFIG[l.status].label}
+                        </div>
+                      </div>
+                      {selected?.id === l.id && (
+                        <div style={{ marginTop: 12 }}>
+                          <div style={{ fontSize: 11, color: "#7d8fa0", marginBottom: 6 }}>Schimbă statusul:</div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                            {Object.keys(STATUS_CONFIG).map(ns => (
+                              <button key={ns} onClick={(e) => { e.stopPropagation(); updateStatus(l.id, ns); }} style={{
+                                background: ns === l.status ? STATUS_CONFIG[ns].bg : "#050a0f",
+                                border: `1px solid ${STATUS_CONFIG[ns].color}40`,
+                                color: STATUS_CONFIG[ns].color,
+                                padding: "4px 8px", borderRadius: 8, fontSize: 10, cursor: "pointer", fontFamily: "inherit"
+                              }}>{STATUS_CONFIG[ns].label}</button>
+                            ))}
+                          </div>
+                          <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+                            <a href={`tel:${l.phone}`} style={{ flex: 1, background: "rgba(26,143,255,0.15)", color: "#1A8FFF", padding: "7px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, textAlign: "center", textDecoration: "none" }}>📞 Sună</a>
+                            <a href={`mailto:${l.email}`} style={{ flex: 1, background: "rgba(0,230,118,0.1)", color: "#00E676", padding: "7px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, textAlign: "center", textDecoration: "none" }}>✉️ Email</a>
+                            <button onClick={(e) => { e.stopPropagation(); setSelected(l); setTab(2); }} style={{ flex: 1, background: "rgba(240,165,0,0.1)", color: "#F0A500", border: "none", padding: "7px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>🤖 AI Email</button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* TAB 2 — Email AI */}
+        {tab === 2 && (
+          <div>
+            <div style={{ background: "#0e1822", border: "1px solid rgba(122,160,200,0.15)", borderRadius: 12, padding: 14, marginBottom: 14 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>⚙️ Setări email</div>
+
+              <div style={{ marginBottom: 10 }}>
+                <div style={{ fontSize: 11, color: "#7d8fa0", marginBottom: 6 }}>Lead:</div>
+                <select value={selected?.id || ""} onChange={e => setSelected(leads.find(l => l.id === parseInt(e.target.value)))}
+                  style={{ width: "100%", background: "#050a0f", border: "1px solid rgba(122,160,200,0.2)", color: "#eaf2f8", padding: "9px 12px", borderRadius: 8, fontSize: 13, fontFamily: "inherit" }}>
+                  <option value="">— Alege lead —</option>
+                  {leads.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+              </div>
+
+              <div style={{ marginBottom: 10 }}>
+                <div style={{ fontSize: 11, color: "#7d8fa0", marginBottom: 6 }}>Tip email:</div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {[
+                    { v: "primul", l: "Primul contact" },
+                    { v: "followup", l: "Follow-up" },
+                    { v: "demo", l: "Propune demo" },
+                    { v: "inregistrat", l: "După înregistrare" },
+                    { v: "oferta", l: "Ofertă formală" },
+                  ].map(t => (
+                    <button key={t.v} onClick={() => setEmailType(t.v)} style={{
+                      background: emailType === t.v ? "rgba(26,143,255,0.2)" : "#050a0f",
+                      border: `1px solid ${emailType === t.v ? "#1A8FFF" : "rgba(122,160,200,0.15)"}`,
+                      color: emailType === t.v ? "#1A8FFF" : "#7d8fa0",
+                      padding: "6px 10px", borderRadius: 8, fontSize: 11, cursor: "pointer", fontFamily: "inherit"
+                    }}>{t.l}</button>
+                  ))}
+                </div>
+              </div>
+
+              <button onClick={() => {
+                const l = selected;
+                const prompts = {
+                  primul: `Scrie un email profesional de PRIMUL CONTACT pentru ${l?.name || "o primărie"} din ${l?.city || "România"}. Email destinatar: ${l?.email || ""}. Scurt, direct, beneficii clare, propune demonstrație.`,
+                  followup: `Scrie un email de FOLLOW-UP pentru ${l?.name || "o primărie"}${l?.reg ? `, propunere înregistrată cu nr. ${l.reg}` : ""}. Referință număr dacă există. Politicos, profesional, propune din nou demonstrație.`,
+                  demo: `Scrie un email care PROPUNE O DEMONSTRAȚIE ONLINE de 15 minute pentru ${l?.name || "o primărie"}. Explică ce vor vedea la demo. Include disponibilitate flexibilă.`,
+                  inregistrat: `Scrie un email de CONFIRMARE după ce ${l?.name || "o primărie"} a înregistrat propunerea noastră${l?.reg ? ` cu nr. ${l.reg}` : ""}. Mulțumire, reconfirmă beneficii, propune demo.`,
+                  oferta: `Scrie o OFERTĂ FORMALĂ completă pentru ${l?.name || "o instituție"}. Include: descriere produs, beneficii, prețuri (Pachet Standard 1499 EUR, Pachet Premium 2499 EUR), termeni livrare, date contact.`
+                };
+                callClaude(prompts[emailType]);
+              }} disabled={loading || !selected} style={{
+                width: "100%", background: !selected ? "#0e1822" : "linear-gradient(135deg,#1A8FFF,#0a6fd8)",
+                color: !selected ? "#7d8fa0" : "#fff", border: "none",
+                padding: "12px", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: !selected ? "not-allowed" : "pointer", fontFamily: "inherit"
+              }}>
+                {loading ? "⏳ Generez emailul..." : "🤖 Generează email cu AI"}
+              </button>
+            </div>
+
+            {output && (
+              <div style={{ background: "#0e1822", border: "1px solid rgba(26,143,255,0.2)", borderRadius: 12, padding: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#1A8FFF" }}>✅ EMAIL GENERAT</div>
+                  <button onClick={() => copy(output)} style={{ background: copied ? "#00E676" : "rgba(26,143,255,0.15)", color: copied ? "#051018" : "#1A8FFF", border: "none", padding: "5px 12px", borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                    {copied ? "✓ Copiat!" : "📋 Copiază"}
+                  </button>
+                </div>
+                <div style={{ fontSize: 12, color: "#cdd9e4", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{output}</div>
+                {selected && (
+                  <a href={`mailto:${selected.email}?body=${encodeURIComponent(output)}`} style={{ display: "block", marginTop: 12, background: "linear-gradient(135deg,#00E676,#00a854)", color: "#051018", padding: "10px 0", borderRadius: 10, fontSize: 13, fontWeight: 700, textAlign: "center", textDecoration: "none" }}>
+                    ✉️ Deschide Gmail cu emailul
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3 — Script AI */}
+        {tab === 3 && (
+          <div>
+            <div style={{ background: "#0e1822", border: "1px solid rgba(122,160,200,0.15)", borderRadius: 12, padding: 14, marginBottom: 14 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>⚙️ Generator script apel</div>
+
+              <div style={{ marginBottom: 10 }}>
+                <div style={{ fontSize: 11, color: "#7d8fa0", marginBottom: 6 }}>Lead de sunat:</div>
+                <select value={selected?.id || ""} onChange={e => setSelected(leads.find(l => l.id === parseInt(e.target.value)))}
+                  style={{ width: "100%", background: "#050a0f", border: "1px solid rgba(122,160,200,0.2)", color: "#eaf2f8", padding: "9px 12px", borderRadius: 8, fontSize: 13, fontFamily: "inherit" }}>
+                  <option value="">— Alege lead —</option>
+                  {leads.map(l => <option key={l.id} value={l.id}>{l.name} — {STATUS_CONFIG[l.status].label}</option>)}
+                </select>
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontSize: 11, color: "#7d8fa0", marginBottom: 6 }}>Obiecție de gestionat:</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {["Nu avem buget", "Nu mă interesează", "Trimiteți pe email", "Cât costă?", "Aveți referințe?", "Nu știu cine decide", "Mai târziu"].map(o => (
+                    <button key={o} onClick={() => setObjection(o)} style={{
+                      background: objection === o ? "rgba(240,165,0,0.15)" : "#050a0f",
+                      border: `1px solid ${objection === o ? "#F0A500" : "rgba(122,160,200,0.15)"}`,
+                      color: objection === o ? "#F0A500" : "#7d8fa0",
+                      padding: "5px 10px", borderRadius: 8, fontSize: 11, cursor: "pointer", fontFamily: "inherit"
+                    }}>{o}</button>
+                  ))}
+                </div>
+              </div>
+
+              <button onClick={() => {
+                const l = selected;
+                callClaude(`Generează un script COMPLET de apel telefonic pentru contactarea ${l?.name || "unei primării"}.
+Status curent: ${l ? STATUS_CONFIG[l.status].label : "nou"}.
+${l?.reg ? `Număr înregistrare: ${l.reg}` : ""}
+Obiecție principală de gestionat: "${objection}"
+Include: cum deschizi apelul, pitch-ul principal (max 3 fraze), cum gestionezi obiecția "${objection}", cum propui demonstrația, cum închei. 
+Format: dialog direct, Marian spune: / Ei spun: / Marian răspunde:`);
+              }} disabled={loading} style={{
+                width: "100%", background: "linear-gradient(135deg,#F0A500,#d4920a)", color: "#051018",
+                border: "none", padding: "12px", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit"
+              }}>
+                {loading ? "⏳ Generez scriptul..." : "🎯 Generează script cu AI"}
+              </button>
+            </div>
+
+            {output && (
+              <div style={{ background: "#0e1822", border: "1px solid rgba(240,165,0,0.2)", borderRadius: 12, padding: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#F0A500" }}>📞 SCRIPT GENERAT</div>
+                  <button onClick={() => copy(output)} style={{ background: copied ? "#00E676" : "rgba(240,165,0,0.15)", color: copied ? "#051018" : "#F0A500", border: "none", padding: "5px 12px", borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                    {copied ? "✓ Copiat!" : "📋 Copiază"}
+                  </button>
+                </div>
+                <div style={{ fontSize: 12, color: "#cdd9e4", lineHeight: 1.8, whiteSpace: "pre-wrap" }}>{output}</div>
+                {selected?.phone && (
+                  <a href={`tel:${selected.phone}`} style={{ display: "block", marginTop: 12, background: "linear-gradient(135deg,#1A8FFF,#0a6fd8)", color: "#fff", padding: "10px 0", borderRadius: 10, fontSize: 13, fontWeight: 700, textAlign: "center", textDecoration: "none" }}>
+                    📞 Sună {selected.name} acum
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4 — Anunțuri AI */}
+        {tab === 4 && (
+          <div>
+            <div style={{ background: "#0e1822", border: "1px solid rgba(122,160,200,0.15)", borderRadius: 12, padding: 14, marginBottom: 14 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>⚙️ Generator anunțuri</div>
+
+              <div style={{ marginBottom: 10 }}>
+                <div style={{ fontSize: 11, color: "#7d8fa0", marginBottom: 6 }}>Platformă:</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {["LinkedIn", "OLX", "Facebook", "Reddit", "Grup IT Romania", "Grup Freelanceri", "WhatsApp", "Gumroad"].map(p => (
+                    <button key={p} onClick={() => setPlatform(p)} style={{
+                      background: platform === p ? "rgba(0,230,118,0.15)" : "#050a0f",
+                      border: `1px solid ${platform === p ? "#00E676" : "rgba(122,160,200,0.15)"}`,
+                      color: platform === p ? "#00E676" : "#7d8fa0",
+                      padding: "5px 10px", borderRadius: 8, fontSize: 11, cursor: "pointer", fontFamily: "inherit"
+                    }}>{p}</button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontSize: 11, color: "#7d8fa0", marginBottom: 6 }}>Context / focus (opțional):</div>
+                <textarea value={briefInput} onChange={e => setBriefInput(e.target.value)} placeholder="ex: focus pe primării, ton urgent, menționează PNRR..."
+                  style={{ width: "100%", background: "#050a0f", border: "1px solid rgba(122,160,200,0.2)", color: "#eaf2f8", padding: "10px 12px", borderRadius: 8, fontSize: 12, fontFamily: "inherit", minHeight: 60, resize: "none", boxSizing: "border-box" }} />
+              </div>
+
+              <button onClick={() => {
+                callClaude(`Generează un anunț de vânzare PERFECT pentru platforma ${platform}.
+${briefInput ? `Context specific: ${briefInput}` : ""}
+Tonul și formatul trebuie să fie perfect pentru ${platform}.
+Include: hook puternic, beneficii cheie, call to action cu leucode.netlify.app și 0729 755 978.
+${platform === "Reddit" ? "Scrie în engleză." : "Scrie în română."}
+${platform === "Gumroad" ? "Scrie în engleză, include price $199." : ""}
+Fă-l să iasă din mulțime — nu generic.`);
+              }} disabled={loading} style={{
+                width: "100%", background: "linear-gradient(135deg,#00E676,#00a854)", color: "#051018",
+                border: "none", padding: "12px", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit"
+              }}>
+                {loading ? "⏳ Generez anunțul..." : `🚀 Generează anunț ${platform} cu AI`}
+              </button>
+            </div>
+
+            {output && (
+              <div style={{ background: "#0e1822", border: "1px solid rgba(0,230,118,0.2)", borderRadius: 12, padding: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#00E676" }}>✅ ANUNȚ {platform.toUpperCase()}</div>
+                  <button onClick={() => copy(output)} style={{ background: copied ? "#00E676" : "rgba(0,230,118,0.15)", color: copied ? "#051018" : "#00E676", border: "none", padding: "5px 12px", borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                    {copied ? "✓ Copiat!" : "📋 Copiază"}
+                  </button>
+                </div>
+                <div style={{ fontSize: 12, color: "#cdd9e4", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{output}</div>
+                <div style={{ marginTop: 12, display: "flex", gap: 6 }}>
+                  {platform === "LinkedIn" && <a href="https://www.linkedin.com/feed/?shareActive=true" target="_blank" rel="noreferrer" style={{ flex: 1, background: "rgba(26,143,255,0.15)", color: "#1A8FFF", padding: "8px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, textAlign: "center", textDecoration: "none" }}>Deschide LinkedIn</a>}
+                  {platform === "OLX" && <a href="https://www.olx.ro/adauga-anunt-nou/" target="_blank" rel="noreferrer" style={{ flex: 1, background: "rgba(26,143,255,0.15)", color: "#1A8FFF", padding: "8px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, textAlign: "center", textDecoration: "none" }}>Deschide OLX</a>}
+                  {platform === "Reddit" && <a href="https://www.reddit.com/r/forhire/submit" target="_blank" rel="noreferrer" style={{ flex: 1, background: "rgba(26,143,255,0.15)", color: "#1A8FFF", padding: "8px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, textAlign: "center", textDecoration: "none" }}>Deschide Reddit</a>}
+                  {platform === "Facebook" && <a href="https://www.facebook.com/marketplace/create/item" target="_blank" rel="noreferrer" style={{ flex: 1, background: "rgba(26,143,255,0.15)", color: "#1A8FFF", padding: "8px 0", borderRadius: 8, fontSize: 11, fontWeight: 700, textAlign: "center", textDecoration: "none" }}>Deschide FB</a>}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
